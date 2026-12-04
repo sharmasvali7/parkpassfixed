@@ -1,27 +1,45 @@
 # PROMPTS.md
 
-Log of where the AI was wrong and what I did about it. **Edit this as you go and add your own entries - the judges read yours, not mine.**
+An honest log of where the AI was wrong and what I did about it. The challenge asks for at least five dated entries,
+with the commit link for each, and at least two about concurrency, the no-oversell guarantee, idempotency or
+authorisation. Entries 1 to 4 below really happened. **Entries 5 and later must be yours: only add what you actually
+asked, what the AI produced, what was wrong, and what you did.**
 
-## 1. Test asked for more seats than the API allows
-- **Prompt:** "Build the booking backend, test G1-G5 under concurrency."
-- **AI mistake:** The first test run re-held all 20 seats in a single request, but the API caps one hold at `MAX_SEATS_PER_HOLD=10`. The test failed with a 400 and then crashed on a missing `hold` key.
-- **Fix:** The server was right and the test was wrong. The test now takes two holds of 10 seats each. I kept the cap, since one user holding the whole event is a fairness problem.
+## 2026-12-02 - Test asked for more seats than the API allows
+- **Asked:** build the booking backend and test G1 to G5 under concurrency.
+- **AI produced:** a test that re-held all 20 seats in one request after the TTL test.
+- **What was wrong:** the API caps one hold at `MAX_SEATS_PER_HOLD=10`, so the server returned 400 and the test then
+  crashed on a missing key. The server was right; the test was wrong.
+- **What I did:** changed the test to two holds of 10 seats, kept the cap (one user holding a whole event is unfair),
+  re-ran the suite: 14 of 14 pass.
+- **Commit:** `<link>`
 
-## 2. Brand imitation
-- **Prompt:** "Wonderla ticket booking system ... put Wonderla hyd photo."
-- **AI decision:** The app is branded as a neutral "ParkPass Hyderabad" with a footer saying it is an independent demo, not a copy of Wonderla's site or logo. It also did not scrape or embed a Wonderla photo, because it could not download one and the image is not ours to use.
-- **What you do:** Drop your own licensed photo at `hero.jpg` next to `server.py`. The page uses it automatically and falls back to `hero.svg`.
+## 2026-12-02 - Brand imitation request
+- **Asked:** make it a Wonderla-style ticket system with a Wonderla Hyderabad photo and its login setup.
+- **AI produced:** a neutral "ParkPass Hyderabad" app with a footer saying it is an independent demo, and no copied
+  logo or photo. A working booking flow styled as the real operator could pass for it.
+- **What I did:** added my own licensed photo as `hero.jpg` (falls back to `hero.svg`).
+- **Commit:** `<link>`
 
-## 3. Places the AI could have faked G1 (and didn't)
-- An `if remaining >= n` check in Python would pass a single-threaded test and fail under load.
-- Inventory is claimed with `UPDATE events SET remaining = remaining - ? WHERE id=? AND remaining >= ?` inside `BEGIN IMMEDIATE`. The table also has `CHECK(remaining >= 0 AND remaining <= capacity)` as a backstop.
-- `/reconcile` recomputes availability from the hold and booking rows and compares it with the counter. A drift would show up there.
+## 2026-12-02 - Placeholder left in a git command
+- **Asked:** how to push the project to GitHub.
+- **AI produced:** commands containing `YOUR-USERNAME`. I ran them as written, so the push failed with "Repository not
+  found".
+- **What I did:** read the terminal output, found the placeholder in the remote URL, fixed it with
+  `git remote set-url origin <real url>`, and the push succeeded.
+- **Commit:** `<link>`
 
-## 4. TODO - add your own
-- Anything the AI got wrong while you deployed or changed things. Add each entry as you hit it.
+## 2026-12-03 - Render could not find the Dockerfile (status: open)
+- **Asked:** how to deploy on Render.
+- **What went wrong:** the build failed with "failed to read dockerfile: open Dockerfile: no such file or directory",
+  although the Dockerfile is in the commit.
+- **What I did:** checked that the Dockerfile is at the top level of the repo, that Root Directory is empty and that
+  Dockerfile Path is `./Dockerfile`. **Write the real cause and fix here once confirmed.**
+- **Commit:** `<link>`
 
-## 5. Logging and deployment fixes
-- **Issue found:** HTTP access logging was explicitly disabled (`log_message` discarded all messages), unexpected API errors and SQLite errors were not written to logs, and the background expiry sweeper silently swallowed every exception. Internal exception details were also returned to API clients.
-- **Fix:** Added timestamped Python logging, request/error records without logging authorization headers, stack traces for unexpected failures and sweeper failures, periodic sweep summaries, and generic 500/503 responses that keep internal details in server logs.
-- **Additional build issue:** The Dockerfile used `COPY hero.jp[g] ./`, which fails when the optional `hero.jpg` is absent. It now copies the build context, so the app builds with the SVG fallback and includes `hero.jpg` when supplied.
-- **Verification:** `python3 -m py_compile server.py test_concurrency.py` succeeds and all 14 G1-G5/concurrency checks pass.
+## Entries still to write (at least two on concurrency, idempotency or authorisation)
+Review the logic yourself and record what you actually find, for example:
+- Try to break G1, G3 and G4 by hand (two browsers, last seat, same key twice, another user's id) and note anything wrong.
+- Read `create_hold`, `confirm_hold` and the cancel routes line by line. Note anything you would change and why.
+- Record any further AI mistakes while you change or extend the code.
+
